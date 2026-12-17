@@ -1,0 +1,209 @@
+{
+  "generated_at": "2026-12-16T18:47:43.511556+00:00",
+  "best_model": "Logistic Regression",
+  "selection_criterion": "Macro F1-score on stratified hold-out test set",
+  "dataset": {
+    "name": "TweetEval Sentiment (SemEval-2017 Task 4A)",
+    "source_url": "https://huggingface.co/datasets/cardiffnlp/tweet_eval",
+    "raw_records_after_dedup": 59870,
+    "usable_records": 59868,
+    "train_size": 47894,
+    "test_size": 11974,
+    "split_ratio": "80% Train / 20% Test (Stratified, random_state=42)",
+    "class_distribution": {
+      "Negative": 11375,
+      "Neutral": 27459,
+      "Positive": 21034
+    }
+  },
+  "preprocessing": {
+    "steps": [
+      "Lowercase conversion",
+      "URL, @mention, and HTML tag removal",
+      "Non-alphabetic character stripping",
+      "NLTK word_tokenize tokenisation",
+      "Stop-word removal preserving negation terms (no, not, never, etc.)",
+      "WordNet lemmatisation"
+    ],
+    "vectorization": {
+      "method": "TF-IDF Vectorizer",
+      "ngram_range": [
+        1,
+        2
+      ],
+      "max_features": 35000,
+      "min_df": 3,
+      "max_df": 0.9,
+      "sublinear_tf": true,
+      "vocabulary_size": 31061,
+      "leakage_prevention": "Fitted exclusively on training split; test split transformed only."
+    }
+  },
+  "models": [
+    {
+      "name": "Logistic Regression",
+      "accuracy": 0.655,
+      "precision_macro": 0.6414,
+      "recall_macro": 0.662,
+      "f1_macro": 0.649,
+      "precision_weighted": 0.6606,
+      "recall_weighted": 0.655,
+      "f1_weighted": 0.6557,
+      "training_time_seconds": 6.223,
+      "confusion_matrix": {
+        "labels": [
+          "Negative",
+          "Neutral",
+          "Positive"
+        ],
+        "matrix": [
+          [
+            1531,
+            533,
+            211
+          ],
+          [
+            985,
+            3369,
+            1138
+          ],
+          [
+            256,
+            1008,
+            2943
+          ]
+        ]
+      },
+      "classification_report": {
+        "Negative": {
+          "precision": 0.5523,
+          "recall": 0.673,
+          "f1_score": 0.6067,
+          "support": 2275
+        },
+        "Neutral": {
+          "precision": 0.6862,
+          "recall": 0.6134,
+          "f1_score": 0.6478,
+          "support": 5492
+        },
+        "Positive": {
+          "precision": 0.6857,
+          "recall": 0.6995,
+          "f1_score": 0.6926,
+          "support": 4207
+        }
+      }
+    },
+    {
+      "name": "Linear Support Vector Machine",
+      "accuracy": 0.6596,
+      "precision_macro": 0.666,
+      "recall_macro": 0.6204,
+      "f1_macro": 0.6353,
+      "precision_weighted": 0.663,
+      "recall_weighted": 0.6596,
+      "f1_weighted": 0.6554,
+      "training_time_seconds": 7.762,
+      "confusion_matrix": {
+        "labels": [
+          "Negative",
+          "Neutral",
+          "Positive"
+        ],
+        "matrix": [
+          [
+            1052,
+            1005,
+            218
+          ],
+          [
+            438,
+            4111,
+            943
+          ],
+          [
+            98,
+            1374,
+            2735
+          ]
+        ]
+      },
+      "classification_report": {
+        "Negative": {
+          "precision": 0.6625,
+          "recall": 0.4624,
+          "f1_score": 0.5447,
+          "support": 2275
+        },
+        "Neutral": {
+          "precision": 0.6334,
+          "recall": 0.7485,
+          "f1_score": 0.6862,
+          "support": 5492
+        },
+        "Positive": {
+          "precision": 0.702,
+          "recall": 0.6501,
+          "f1_score": 0.6751,
+          "support": 4207
+        }
+      }
+    },
+    {
+      "name": "Multinomial Naive Bayes",
+      "accuracy": 0.6192,
+      "precision_macro": 0.6301,
+      "recall_macro": 0.5679,
+      "f1_macro": 0.5827,
+      "precision_weighted": 0.624,
+      "recall_weighted": 0.6192,
+      "f1_weighted": 0.6106,
+      "training_time_seconds": 0.104,
+      "confusion_matrix": {
+        "labels": [
+          "Negative",
+          "Neutral",
+          "Positive"
+        ],
+        "matrix": [
+          [
+            802,
+            1195,
+            278
+          ],
+          [
+            375,
+            3963,
+            1154
+          ],
+          [
+            66,
+            1492,
+            2649
+          ]
+        ]
+      },
+      "classification_report": {
+        "Negative": {
+          "precision": 0.6452,
+          "recall": 0.3525,
+          "f1_score": 0.4559,
+          "support": 2275
+        },
+        "Neutral": {
+          "precision": 0.5959,
+          "recall": 0.7216,
+          "f1_score": 0.6528,
+          "support": 5492
+        },
+        "Positive": {
+          "precision": 0.6491,
+          "recall": 0.6297,
+          "f1_score": 0.6392,
+          "support": 4207
+        }
+      }
+    }
+  ]
+}

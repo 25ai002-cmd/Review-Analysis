@@ -1,0 +1,18 @@
+{
+  "name": "sentiscope",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SentiScope — Customer Sentiment & Review Intelligence (Netlify Full-Stack)",
+  "scripts": {
+    "dev": "netlify dev",
+    "build": "npm --prefix frontend run build",
+    "train": "python ml/training/train.py"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.2"
+  },
+  "devDependencies": {
+    "netlify-cli": "^17.38.1"
+  }
+}
