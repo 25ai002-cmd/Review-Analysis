@@ -455,8 +455,17 @@ export function runProductIntelligence({
   const complaintRatio = total > 0 ? counts.Negative / total : 0;
   const valueAnalysis = evaluateValueForMoney(product, sentimentIndex, complaintRatio, specsList.length);
 
+  const aggRating = product.aggregate_rating;
+  const hasAggRating =
+    Boolean(aggRating) &&
+    typeof aggRating.rating_value === 'number' &&
+    aggRating.rating_value > 0 &&
+    typeof aggRating.review_count === 'number' &&
+    aggRating.review_count >= 10;
+
   // Evidence coverage (distinct from ML model confidence)
-  const reviewCoverage = Math.min(1, total / 15) * 55;
+  const effectiveReviewCount = hasAggRating ? Math.max(total, aggRating.review_count) : total;
+  const reviewCoverage = Math.min(1, effectiveReviewCount / 15) * 55;
   const aspectCoverage = Math.min(1, aspects.length / 4) * 20;
   const metadataFields = [
     Boolean(product.name),
@@ -468,7 +477,14 @@ export function runProductIntelligence({
   const evidenceCoverage = Math.round(reviewCoverage + aspectCoverage + metadataCoverage);
 
   // Component scores (0-100)
-  const sentimentScore = Math.round(((sentimentIndex + 1) / 2) * 100);
+  const rawSentimentScore = Math.round(((sentimentIndex + 1) / 2) * 100);
+  const marketplaceScore = hasAggRating ? Math.round((aggRating.rating_value / 5) * 100) : null;
+  const sentimentScore =
+    marketplaceScore !== null
+      ? total >= 5
+        ? Math.round(rawSentimentScore * 0.65 + marketplaceScore * 0.35)
+        : Math.round(marketplaceScore * 0.75 + rawSentimentScore * 0.25)
+      : rawSentimentScore;
   const aspectQualityScore =
     aspects.length > 0
       ? Math.round(
@@ -511,10 +527,20 @@ export function runProductIntelligence({
     negativeFactors.push('Current price is unavailable, limiting value-for-money verification.');
   }
 
+  if (hasAggRating && aggRating.rating_value >= 4.0) {
+    positiveFactors.push(
+      `Strong marketplace rating of ${aggRating.rating_value}/5 across ${aggRating.review_count.toLocaleString()} customer ratings.`
+    );
+  } else if (hasAggRating && aggRating.rating_value < 3.2) {
+    negativeFactors.push(
+      `Low marketplace rating of ${aggRating.rating_value}/5 across ${aggRating.review_count.toLocaleString()} customer ratings.`
+    );
+  }
+
   let recommendation = 'INSUFFICIENT DATA';
   let overallScore = null;
 
-  if (!product.name || !product.name.trim() || total < 3) {
+  if (!product.name || !product.name.trim() || (total < 3 && !hasAggRating)) {
     reasons.push(
       total < 3
         ? `Only ${total} valid review(s) were provided. At least 3 reviews are required for a reliable purchase recommendation.`
@@ -544,7 +570,11 @@ export function runProductIntelligence({
 
     if (overallScore >= 70 && negativePct < 45) {
       recommendation = 'WORTH BUYING';
-      reasons.push(`Overall weighted score of ${overallScore}/100 driven by ${positivePct}% positive sentiment and ${quality.quality_score}/100 review quality.`);
+      reasons.push(
+        hasAggRating && total < 5
+          ? `Overall score of ${overallScore}/100 backed by ${aggRating.rating_value}/5 across ${aggRating.review_count.toLocaleString()} marketplace ratings and ${total} extracted review(s).`
+          : `Overall weighted score of ${overallScore}/100 driven by ${positivePct}% positive sentiment and ${quality.quality_score}/100 review quality.`
+      );
     } else if (overallScore >= 50) {
       recommendation = 'CONSIDER ALTERNATIVES';
       reasons.push(`Moderate overall score (${overallScore}/100). Review the flagged aspect trade-offs before purchasing.`);

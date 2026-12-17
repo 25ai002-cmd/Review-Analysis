@@ -63,6 +63,7 @@ export default async (req) => {
       marketplace: lookup.marketplace || '',
       source: lookup.source || 'Live Web Extraction',
       retrieved_at: lookup.retrieved_at || new Date().toISOString(),
+      aggregate_rating: p.aggregate_rating || null,
     };
 
     const report = runProductIntelligence({

@@ -112,9 +112,13 @@ export function downloadProductPdfReport(report: ProductAnalysisReport) {
   const boxW = (contentWidth - boxGap * 2) / 3;
   const metrics = [
     {
-      label: 'REVIEWS ANALYSED',
-      value: `${review_summary.total_reviews}`,
-      sub: `${review_summary.percentages.Positive}% positive`,
+      label: product.aggregate_rating ? 'TOTAL RATINGS' : 'REVIEWS ANALYSED',
+      value: product.aggregate_rating
+        ? `${product.aggregate_rating.review_count.toLocaleString()}`
+        : `${review_summary.total_reviews}`,
+      sub: product.aggregate_rating
+        ? `${product.aggregate_rating.rating_value}/5 stars (${review_summary.total_reviews} analysed)`
+        : `${review_summary.percentages.Positive}% positive`,
     },
     {
       label: 'REVIEW QUALITY',

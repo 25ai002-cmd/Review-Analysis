@@ -72,7 +72,12 @@ export function ProductReportView({ report }: ProductReportViewProps) {
                     {product.currency} {product.price.toLocaleString()}
                   </span>
                 )}
-                <span>{review_summary.total_reviews} reviews analysed</span>
+                {product.aggregate_rating ? (
+                  <span className="font-medium text-[#20242B]">
+                    {product.aggregate_rating.rating_value}★ ({product.aggregate_rating.review_count.toLocaleString()} total ratings)
+                  </span>
+                ) : null}
+                <span>{review_summary.total_reviews} review text(s) analysed</span>
                 {product.url && (
                   <a
                     href={product.url}
@@ -154,10 +159,19 @@ export function ProductReportView({ report }: ProductReportViewProps) {
         {/* Simple 3-Stat Strip */}
         <div className="mt-4 grid grid-cols-3 gap-2.5 text-center sm:gap-4">
           <div className="rounded border border-[#E4E7EC] p-2.5 sm:p-3">
-            <div className="text-[11px] text-[#737B87]">Reviews</div>
-            <div className="mt-0.5 text-sm font-semibold tabular-nums text-[#20242B] sm:text-base">
-              {review_summary.total_reviews}
+            <div className="text-[11px] text-[#737B87]">
+              {product.aggregate_rating ? 'Total Ratings' : 'Reviews'}
             </div>
+            <div className="mt-0.5 text-sm font-semibold tabular-nums text-[#20242B] sm:text-base">
+              {product.aggregate_rating
+                ? product.aggregate_rating.review_count.toLocaleString()
+                : review_summary.total_reviews}
+            </div>
+            {product.aggregate_rating && (
+              <div className="text-[10px] text-[#737B87]">
+                {product.aggregate_rating.rating_value}★ • {review_summary.total_reviews} analysed
+              </div>
+            )}
           </div>
           <div className="rounded border border-[#E4E7EC] p-2.5 sm:p-3">
             <div className="text-[11px] text-[#737B87]">Trust Score</div>

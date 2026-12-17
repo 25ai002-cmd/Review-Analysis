@@ -193,6 +193,10 @@ export interface ProductInfo {
   marketplace: string;
   source?: string;
   retrieved_at?: string;
+  aggregate_rating?: {
+    rating_value: number;
+    review_count: number;
+  } | null;
 }
 
 export interface ProductLookupResponse {

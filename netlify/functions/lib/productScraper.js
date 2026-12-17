@@ -208,6 +208,12 @@ function extractFromJsonLd(html, defaultCurrency) {
   const rawImage = Array.isArray(productNode.image) ? productNode.image[0] : productNode.image;
   const imageUrl = typeof rawImage === 'string' ? rawImage : rawImage?.url || '';
 
+  const agg = productNode.aggregateRating;
+  const aggRatingVal = agg?.ratingValue ? Number.parseFloat(String(agg.ratingValue)) : null;
+  const aggReviewCount = agg?.reviewCount || agg?.ratingCount
+    ? Number.parseInt(String(agg.reviewCount || agg.ratingCount).replace(/[^0-9]/g, ''), 10)
+    : null;
+
   return {
     product: {
       name: decodeHtmlEntities(productNode.name || '').trim(),
@@ -217,6 +223,10 @@ function extractFromJsonLd(html, defaultCurrency) {
       currency,
       description: decodeHtmlEntities(productNode.description || '').trim(),
       category: decodeHtmlEntities(productNode.category || '').trim() || 'General',
+      aggregate_rating:
+        Number.isFinite(aggRatingVal) && Number.isFinite(aggReviewCount) && aggReviewCount > 0
+          ? { rating_value: aggRatingVal, review_count: aggReviewCount }
+          : null,
     },
     reviews,
   };
@@ -246,12 +256,30 @@ function extractAmazonHtml(html, defaultCurrency) {
     }
   }
 
-  // Extract reviews from Amazon HTML
+  // Extract aggregate rating & total review count from Amazon HTML
+  const acrRatingMatch =
+    html.match(/id=["']acrPopover["'][^>]*title=["']([0-9.]+)\s+out of\s+5\s+stars["']/i) ||
+    html.match(/data-hook=["']rating-out-of-text["'][^>]*>([0-9.]+)\s+out of\s+5/i);
+  const acrCountMatch =
+    html.match(/id=["']acrCustomerReviewText["'][^>]*>([\s\S]*?)<\/span>/i) ||
+    html.match(/data-hook=["']total-review-count["'][^>]*>([\s\S]*?)<\/span>/i);
+
+  const aggRatingVal = acrRatingMatch ? Number.parseFloat(acrRatingMatch[1]) : null;
+  const aggCountText = acrCountMatch ? stripTags(acrCountMatch[1]).replace(/[^0-9]/g, '') : '';
+  const aggReviewCount = aggCountText ? Number.parseInt(aggCountText, 10) : null;
+
+  // Extract reviews from Amazon HTML (support both data-hook="review" and id="customer_review-...")
   const reviews = [];
   const seen = new Set();
-  const reviewBlocks = html.split(/data-hook=["']review["']/i).slice(1);
-  for (const block of reviewBlocks.slice(0, 40)) {
-    const bodyMatch = block.match(/data-hook=["']review-body["'][^>]*>([\s\S]*?)<\/span>/i) ||
+  const reviewBlocks = html
+    .split(/(?=data-hook=["']review["']|id=["']customer_review-)/i)
+    .slice(1);
+
+  for (const block of reviewBlocks.slice(0, 60)) {
+    // Capture review-body until review-comments / cr-vote / end of review-text-content
+    const bodyMatch =
+      block.match(/data-hook=["']review-body["'][^>]*>([\s\S]*?)(?:<div[^>]+class=["'][^"']*review-comments|<span[^>]+class=["']cr-vote|<\/div>\s*<\/div>)/i) ||
+      block.match(/data-hook=["']review-body["'][^>]*>([\s\S]*?)<\/span>/i) ||
       block.match(/data-hook=["']review-body["'][^>]*>([\s\S]*?)<\/div>/i);
     if (!bodyMatch) continue;
     const bodyText = stripTags(bodyMatch[1]).replace(/Read more$/i, '').trim();
@@ -293,6 +321,10 @@ function extractAmazonHtml(html, defaultCurrency) {
       currency: defaultCurrency,
       specifications: specs.slice(0, 8),
       description: specs.slice(0, 4).join(' '),
+      aggregate_rating:
+        Number.isFinite(aggRatingVal) && Number.isFinite(aggReviewCount) && aggReviewCount > 0
+          ? { rating_value: aggRatingVal, review_count: aggReviewCount }
+          : null,
     },
     reviews,
   };
@@ -549,18 +581,32 @@ export async function scrapeProductAndReviews(rawUrl) {
           officialApiProduct?.category ||
           jsonLd.product?.category ||
           'General',
+        aggregate_rating:
+          amazonHtml.product.aggregate_rating ||
+          jsonLd.product?.aggregate_rating ||
+          null,
       };
 
       liveReviews = mergeReviews(amazonHtml.reviews, jsonLd.reviews, genericReviews);
 
-      // If Amazon product page had few reviews, try the dedicated public reviews page
-      if (amazonParsed.valid && liveReviews.length < 5) {
+      // If Amazon product page had few reviews, try fetching pages 1 & 2 of public reviews
+      if (amazonParsed.valid && liveReviews.length < 15) {
         try {
-          const reviewsPageUrl = `https://www.${amazonParsed.marketplace}/product-reviews/${amazonParsed.asin}/ref=cm_cr_dp_d_show_all_btm?ie=UTF8&reviewerType=all_reviews`;
-          const revPage = await fetchHtmlWithTimeout(reviewsPageUrl, 8000);
-          if (revPage && !revPage.blocked && revPage.html) {
-            const extraAmazon = extractAmazonHtml(revPage.html, extractedProduct.currency);
-            liveReviews = mergeReviews(liveReviews, extraAmazon.reviews);
+          const reviewUrls = [
+            `https://www.${amazonParsed.marketplace}/product-reviews/${amazonParsed.asin}/ref=cm_cr_dp_d_show_all_btm?ie=UTF8&reviewerType=all_reviews&pageNumber=1`,
+            `https://www.${amazonParsed.marketplace}/product-reviews/${amazonParsed.asin}/ref=cm_cr_arp_d_paging_btm_next_2?ie=UTF8&reviewerType=all_reviews&pageNumber=2`,
+          ];
+          const revPages = await Promise.all(
+            reviewUrls.map((u) => fetchHtmlWithTimeout(u, 6000).catch(() => null))
+          );
+          for (const revPage of revPages) {
+            if (revPage && !revPage.blocked && revPage.html) {
+              const extraAmazon = extractAmazonHtml(revPage.html, extractedProduct.currency);
+              if (!extractedProduct.aggregate_rating && extraAmazon.product.aggregate_rating) {
+                extractedProduct.aggregate_rating = extraAmazon.product.aggregate_rating;
+              }
+              liveReviews = mergeReviews(liveReviews, extraAmazon.reviews);
+            }
           }
         } catch {
           // Ignore secondary fetch error
@@ -593,6 +639,7 @@ export async function scrapeProductAndReviews(rawUrl) {
         extractedProduct.category !== 'General'
           ? extractedProduct.category
           : pastProduct.category || 'General',
+      aggregate_rating: extractedProduct.aggregate_rating || pastProduct.aggregate_rating || null,
     };
   }
 
