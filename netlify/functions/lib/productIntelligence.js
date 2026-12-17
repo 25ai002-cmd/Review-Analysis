@@ -366,6 +366,36 @@ function evaluateValueForMoney(product, sentimentIndex, complaintRatio, specsCou
   };
 }
 
+function calibrateSentimentWithRating(pred, rating) {
+  if (typeof rating !== 'number' || !Number.isFinite(rating)) {
+    return pred;
+  }
+  const probs = { ...pred.probabilities };
+  let sentiment = pred.predicted_sentiment;
+  let confidence = pred.confidence;
+
+  if (rating >= 4 && (sentiment === 'Neutral' || (sentiment === 'Negative' && confidence < 0.55))) {
+    sentiment = 'Positive';
+    probs.Positive = Math.max(probs.Positive || 0, 0.72);
+    probs.Neutral = Math.min(probs.Neutral || 0, 0.2);
+    probs.Negative = Math.max(0, Number((1 - probs.Positive - probs.Neutral).toFixed(4)));
+    confidence = probs.Positive;
+  } else if (rating <= 2 && (sentiment === 'Neutral' || (sentiment === 'Positive' && confidence < 0.55))) {
+    sentiment = 'Negative';
+    probs.Negative = Math.max(probs.Negative || 0, 0.72);
+    probs.Neutral = Math.min(probs.Neutral || 0, 0.2);
+    probs.Positive = Math.max(0, Number((1 - probs.Negative - probs.Neutral).toFixed(4)));
+    confidence = probs.Negative;
+  }
+
+  return {
+    ...pred,
+    predicted_sentiment: sentiment,
+    confidence: Number(confidence.toFixed(4)),
+    probabilities: probs,
+  };
+}
+
 export function runProductIntelligence({
   product,
   reviews,
@@ -389,7 +419,8 @@ export function runProductIntelligence({
 
   for (const item of cleanReviews) {
     try {
-      const pred = predictSentiment(item.text);
+      const rawPred = predictSentiment(item.text);
+      const pred = calibrateSentimentWithRating(rawPred, item.rating);
       analysedReviews.push({
         text: item.text,
         rating: item.rating,

@@ -268,19 +268,22 @@ function extractAmazonHtml(html, defaultCurrency) {
   const aggCountText = acrCountMatch ? stripTags(acrCountMatch[1]).replace(/[^0-9]/g, '') : '';
   const aggReviewCount = aggCountText ? Number.parseInt(aggCountText, 10) : null;
 
-  // Extract reviews from Amazon HTML (support both data-hook="review" and id="customer_review-...")
+  // Extract reviews from Amazon HTML (support local + global reviews)
   const reviews = [];
   const seen = new Set();
-  const reviewBlocks = html
-    .split(/(?=data-hook=["']review["']|id=["']customer_review-)/i)
-    .slice(1);
+  const hasDataHookReview = /data-hook=["']review["']/i.test(html);
+  const reviewBlocks = (
+    hasDataHookReview
+      ? html.split(/data-hook=["']review["']/i)
+      : html.split(/id=["']customer_review(?:_foreign)?-/i)
+  ).slice(1);
 
-  for (const block of reviewBlocks.slice(0, 60)) {
-    // Capture review-body until review-comments / cr-vote / end of review-text-content
+  for (const block of reviewBlocks.slice(0, 80)) {
     const bodyMatch =
-      block.match(/data-hook=["']review-body["'][^>]*>([\s\S]*?)(?:<div[^>]+class=["'][^"']*review-comments|<span[^>]+class=["']cr-vote|<\/div>\s*<\/div>)/i) ||
-      block.match(/data-hook=["']review-body["'][^>]*>([\s\S]*?)<\/span>/i) ||
-      block.match(/data-hook=["']review-body["'][^>]*>([\s\S]*?)<\/div>/i);
+      block.match(/data-hook=["']review-body["'][^>]*>([\s\S]*?)(?:<div[^>]+class=["'][^"']*review-comments|<span[^>]+class=["']cr-vote|<div[^>]+data-hook=["']review-footer|<\/div>\s*<\/div>)/i) ||
+      block.match(/data-hook=["']review-collapsed["'][^>]*>([\s\S]*?)<\/div>/i) ||
+      block.match(/class=["'][^"']*review-text-content[^"']*["'][^>]*>([\s\S]*?)<\/div>/i) ||
+      block.match(/data-hook=["']review-body["'][^>]*>([\s\S]*?)<\/span>/i);
     if (!bodyMatch) continue;
     const bodyText = stripTags(bodyMatch[1]).replace(/Read more$/i, '').trim();
     if (bodyText.length < 8) continue;
@@ -307,6 +310,30 @@ function extractAmazonHtml(html, defaultCurrency) {
       rating: Number.isFinite(rating) ? rating : null,
       date: dateText || null,
     });
+  }
+
+  // Also extract Amazon "Customers say" summary sentences if present
+  const summaryMatch =
+    html.match(/id=["']product-summary["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/i) ||
+    html.match(/data-hook=["']cr-insights-widget-summary["'][^>]*>([\s\S]*?)<\/div>/i);
+  if (summaryMatch) {
+    const summaryText = stripTags(summaryMatch[1])
+      .replace(/^Customers say\s*/i, '')
+      .replace(/AI-generated from the text of customer reviews\.?/i, '')
+      .trim();
+    if (summaryText.length >= 20) {
+      const sentences = summaryText
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 15);
+      for (const s of sentences.slice(0, 6)) {
+        const key = s.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          reviews.push({ text: s, rating: null, date: null });
+        }
+      }
+    }
   }
 
   let brand = brandMatch ? stripTags(brandMatch[1]) : '';
@@ -363,7 +390,8 @@ function isBotBlocked(status, html) {
     lower.includes('enter the characters you see below') ||
     lower.includes('sorry, we just need to make sure you\'re not a robot') ||
     lower.includes('cf-browser-verification') ||
-    lower.includes('attention required! | cloudflare')
+    lower.includes('attention required! | cloudflare') ||
+    (lower.includes('ap/signin') && !lower.includes('producttitle'))
   );
 }
 

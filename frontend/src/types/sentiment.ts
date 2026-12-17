@@ -298,6 +298,15 @@ export interface PurchaseDecision {
   reasons: string[];
 }
 
+export interface AnalysedReviewItem {
+  text: string;
+  rating: number | null;
+  date: string | null;
+  predicted_sentiment: SentimentLabel;
+  confidence: number;
+  probabilities: Record<SentimentLabel, number>;
+}
+
 export interface ProductAnalysisReport {
   id: string;
   created_at: string;
@@ -321,6 +330,7 @@ export interface ProductAnalysisReport {
   quality_analysis: QualityAnalysis;
   value_analysis: ValueAnalysis;
   decision: PurchaseDecision;
+  analysed_reviews?: AnalysedReviewItem[];
 }
 
 export interface ProductComparisonItem {

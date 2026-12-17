@@ -358,6 +358,44 @@ export function ProductReportView({ report }: ProductReportViewProps) {
               </div>
             )}
           </section>
+
+          {report.analysed_reviews && report.analysed_reviews.length > 0 && (
+            <section className="overflow-hidden rounded-md border border-[#E4E7EC] bg-white">
+              <div className="border-b border-[#E4E7EC] px-4 py-3 sm:px-5">
+                <h3 className="text-sm font-semibold text-[#20242B]">
+                  Analysed Customer Reviews &amp; Feedbacks ({report.analysed_reviews.length})
+                </h3>
+              </div>
+              <div className="max-h-96 divide-y divide-[#E4E7EC] overflow-y-auto">
+                {report.analysed_reviews.map((rev, idx) => (
+                  <div key={idx} className="space-y-1.5 px-4 py-3 text-xs sm:px-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
+                            rev.predicted_sentiment === 'Positive'
+                              ? 'border-[#23865B]/25 bg-[#23865B]/10 text-[#23865B]'
+                              : rev.predicted_sentiment === 'Negative'
+                                ? 'border-[#D14B4B]/25 bg-[#D14B4B]/10 text-[#D14B4B]'
+                                : 'border-[#A47B32]/25 bg-[#A47B32]/10 text-[#A47B32]'
+                          }`}
+                        >
+                          {rev.predicted_sentiment}
+                        </span>
+                        {rev.rating !== null && (
+                          <span className="font-medium text-[#20242B]">{rev.rating}★</span>
+                        )}
+                      </div>
+                      <span className="text-[11px] tabular-nums text-[#737B87]">
+                        {Math.round(rev.confidence * 100)}% confidence
+                      </span>
+                    </div>
+                    <p className="leading-relaxed text-[#20242B]">{rev.text}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>
